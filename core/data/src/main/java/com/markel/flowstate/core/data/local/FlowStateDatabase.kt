@@ -14,7 +14,7 @@ import com.markel.flowstate.core.domain.Category
  */
 @Database(
     entities = [TaskEntity::class, SubTaskEntity::class, IdeaEntity::class, CheckListEntity::class, CheckListItemEntity::class, HabitEntity::class, HabitEntryEntity::class, HabitNumericEntryEntity::class, CategoryEntity::class], // List of all tables
-    version = 21,
+    version = 22,
     exportSchema = true
 )
 @TypeConverters(HabitConverters::class)
@@ -423,6 +423,56 @@ abstract class FlowStateDatabase : RoomDatabase() {
         val MIGRATION_20_21 = object : Migration(20, 21) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 ensureGeneralCategory(db)
+            }
+        }
+
+        /**
+         * v21 → v22: live-sync columns.
+         *
+         * Adds `syncId` (UUID text), `updatedAt` (epoch ms) and `deleted`
+         * (tombstone flag) to every synced table. SubTask / CheckListItem
+         * already use String UUID primary keys, so they get no syncId;
+         * habit entries get updatedAt/deleted only (boolean entries are
+         * append-only events, numeric entries are LWW-keyed by
+         * (habitId, epochDay)).
+         *
+         * Existing rows are backfilled: a fresh UUID per row for syncId
+         * and `updatedAt = now`, so the first sync pushes the full local
+         * state to the server.
+         */
+        val MIGRATION_21_22 = object : Migration(21, 22) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val now = System.currentTimeMillis()
+
+                // Tables whose primary key is a local Int id → they get a syncId.
+                val withSyncId = listOf("tasks", "ideas", "checklists", "habits", "categories")
+                // Tables that only get updatedAt/deleted.
+                val withoutSyncId = listOf("subtasks", "checklist_items", "habit_entries", "habit_numeric_entries")
+
+                for (table in withSyncId) {
+                    db.execSQL("ALTER TABLE $table ADD COLUMN syncId TEXT NOT NULL DEFAULT ''")
+                    db.execSQL("ALTER TABLE $table ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE $table ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("UPDATE $table SET updatedAt = $now")
+                    backfillSyncIds(db, table)
+                }
+                for (table in withoutSyncId) {
+                    db.execSQL("ALTER TABLE $table ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE $table ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("UPDATE $table SET updatedAt = $now")
+                }
+            }
+
+            /** Assigns a random UUID to every row whose syncId is still ''. */
+            private fun backfillSyncIds(db: SupportSQLiteDatabase, table: String) {
+                val ids = mutableListOf<Long>()
+                db.query("SELECT rowid FROM $table WHERE syncId = ''").use { cursor ->
+                    while (cursor.moveToNext()) ids.add(cursor.getLong(0))
+                }
+                for (rowId in ids) {
+                    val uuid = java.util.UUID.randomUUID().toString()
+                    db.execSQL("UPDATE $table SET syncId = '$uuid' WHERE rowid = $rowId")
+                }
             }
         }
     }
