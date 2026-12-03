@@ -10,10 +10,10 @@ import com.markel.flowstate.core.domain.Category
 @Dao
 interface CategoryDao {
 
-    @Query("SELECT * FROM categories ORDER BY position ASC")
+    @Query("SELECT * FROM categories WHERE deleted = 0 ORDER BY position ASC")
     fun getCategories(): Flow<List<CategoryEntity>>
 
-    @Query("SELECT * FROM categories WHERE id = :id")
+    @Query("SELECT * FROM categories WHERE id = :id AND deleted = 0")
     suspend fun getCategoryById(id: Int): CategoryEntity?
 
     @Upsert
@@ -27,26 +27,37 @@ interface CategoryDao {
 
     // ── One-shot query (for backup) ──────────────────────────────────
 
-    @Query("SELECT * FROM categories ORDER BY position ASC")
-    suspend fun getAllCategoriesOnce(): List<CategoryEntity>
+    @Query("SELECT * FROM categories WHERE deleted = 0 ORDER BY position ASC")
+    suspend fun getAllCategoriesOnce()
+
+    // ── Sync queries (v22) ───────────────────────────────────────────
+
+    @Query("SELECT * FROM categories WHERE syncId = :syncId LIMIT 1")
+    suspend fun getCategoryBySyncId(syncId: String): CategoryEntity?
+
+    @Query("SELECT * FROM categories WHERE updatedAt > :since")
+    suspend fun getCategoriesChangedSince(since: Long): List<CategoryEntity>
+
+    @Query("UPDATE categories SET deleted = 1, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun tombstoneCategory(id: Int, updatedAt: Long): List<CategoryEntity>
 
     // ── Bulk operations for category deletion ────────────────────────
 
-    @Query("UPDATE tasks SET categoryId = ${Category.GENERAL_ID} WHERE categoryId = :categoryId")
+    @Query("UPDATE tasks SET categoryId = ${Category.GENERAL_ID}, updatedAt = (strftime('%s','now') * 1000) WHERE categoryId = :categoryId")
     suspend fun moveTasksToGeneral(categoryId: Int)
 
-    @Query("UPDATE ideas SET categoryId = ${Category.GENERAL_ID} WHERE categoryId = :categoryId")
+    @Query("UPDATE ideas SET categoryId = ${Category.GENERAL_ID}, updatedAt = (strftime('%s','now') * 1000) WHERE categoryId = :categoryId")
     suspend fun moveIdeasToGeneral(categoryId: Int)
 
-    @Query("UPDATE checklists SET categoryId = ${Category.GENERAL_ID} WHERE categoryId = :categoryId")
+    @Query("UPDATE checklists SET categoryId = ${Category.GENERAL_ID}, updatedAt = (strftime('%s','now') * 1000) WHERE categoryId = :categoryId")
     suspend fun moveCheckListsToGeneral(categoryId: Int)
 
-    @Query("DELETE FROM tasks WHERE categoryId = :categoryId")
+    @Query("UPDATE tasks SET deleted = 1, updatedAt = (strftime('%s','now') * 1000) WHERE categoryId = :categoryId")
     suspend fun deleteTasksInCategory(categoryId: Int)
 
-    @Query("DELETE FROM ideas WHERE categoryId = :categoryId")
+    @Query("UPDATE ideas SET deleted = 1, updatedAt = (strftime('%s','now') * 1000) WHERE categoryId = :categoryId")
     suspend fun deleteIdeasInCategory(categoryId: Int)
 
-    @Query("DELETE FROM checklists WHERE categoryId = :categoryId")
+    @Query("UPDATE checklists SET deleted = 1, updatedAt = (strftime('%s','now') * 1000) WHERE categoryId = :categoryId")
     suspend fun deleteCheckListsInCategory(categoryId: Int)
 }
