@@ -1,5 +1,6 @@
 package com.markel.flowstate.core.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -29,5 +30,10 @@ data class SubTaskEntity(
     val dueDate: Long?,
     val position: Int,
     val completedAt: Long? = null,
-    val reminderTime: Long? = null
+    val reminderTime: Long? = null,
+    // ── Sync (v22) ──────────────────────────────────────────────────
+    @ColumnInfo(defaultValue = "0")
+    val updatedAt: Long = 0L,
+    @ColumnInfo(defaultValue = "0")
+    val deleted: Boolean = false
 )
