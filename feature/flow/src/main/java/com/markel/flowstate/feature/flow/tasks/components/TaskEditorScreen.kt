@@ -61,6 +61,7 @@ fun TaskEditorScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val saveErrorMessage = stringResource(R.string.task_editor_save_error)
+    val askClaudeSentMessage = stringResource(R.string.ask_claude_sent)
     val deleteErrorMessage = stringResource(R.string.task_editor_delete_error)
     var isExitInProgress by remember { mutableStateOf(false) }
 
@@ -96,6 +97,17 @@ fun TaskEditorScreen(
                 onPriorityChange = viewModel::updatePriority,
                 isDone = task?.isDone == true,
                 onComplete = viewModel::toggleDone,
+                onAskClaude = {
+                    if (!isExitInProgress) {
+                        scope.launch {
+                            if (viewModel.requestClaude()) {
+                                snackbarHostState.showSnackbar(askClaudeSentMessage)
+                            } else {
+                                snackbarHostState.showSnackbar(saveErrorMessage)
+                            }
+                        }
+                    }
+                },
                 onDelete = {
                     if (!isExitInProgress) {
                         isExitInProgress = true
