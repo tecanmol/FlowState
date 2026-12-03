@@ -73,6 +73,21 @@
     <string name="backup_restore">Restore</string>
     <string name="backup_restore_description">Restore data from a backup file</string>
 
+    <!-- Sync (v22 fork) -->
+    <string name="sync_title">Live sync</string>
+    <string name="sync_description">Two-way sync with your FlowState sync server. The token is the sync service's own token — not any other app's key.</string>
+    <string name="sync_server_url">Server URL</string>
+    <string name="sync_server_url_hint">https://your-server:8444</string>
+    <string name="sync_token">Sync token</string>
+    <string name="sync_save">Save</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_syncing">Syncing…</string>
+    <string name="sync_never">Never synced</string>
+    <string name="sync_last_sync">Last sync: %1$s</string>
+    <string name="sync_result_success">Synced — pushed %1$d, pulled %2$d</string>
+    <string name="sync_result_not_configured">Set a server URL and token first</string>
+    <string name="sync_result_failure">Sync failed: %1$s</string>
+
     <!-- Categories -->
     <string name="categories_title">Categories</string>
     <string name="categories_settings_description">Organize items with category tabs</string>
