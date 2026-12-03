@@ -21,7 +21,14 @@ data class HabitEntity(
     val step: Float = 1f,
     val position: Int = 0,
     @ColumnInfo(defaultValue = HabitConverters.ALL_DAYS)
-    val scheduledDays: Set<DayOfWeek> = DayOfWeek.entries.toSet()
+    val scheduledDays: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
+    // ── Sync (v22) ──────────────────────────────────────────────────
+    @ColumnInfo(defaultValue = "''")
+    val syncId: String = "",
+    @ColumnInfo(defaultValue = "0")
+    val updatedAt: Long = 0L,
+    @ColumnInfo(defaultValue = "0")
+    val deleted: Boolean = false
 )
 
 @Entity(
@@ -42,7 +49,13 @@ data class HabitEntryEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Int = 0,
     val habitId: Int,
-    val completedAt: Long
+    val completedAt: Long,
+    // ── Sync (v22): boolean entries are append-only; updatedAt/deleted
+    // exist so a removal can still be pushed as a tombstone. ──
+    @ColumnInfo(defaultValue = "0")
+    val updatedAt: Long = 0L,
+    @ColumnInfo(defaultValue = "0")
+    val deleted: Boolean = false
 )
 
 data class HabitEntryFlatEntity(val habitId: Int, val epochDay: Long)
@@ -61,5 +74,11 @@ data class HabitEntryFlatEntity(val habitId: Int, val epochDay: Long)
 data class HabitNumericEntryEntity(
     val habitId: Int,
     val epochDay: Long,
-    val value: Float
+    val value: Float,
+    // ── Sync (v22): numeric entries are mutable per-day values; they
+    // sync by last-write-wins on (habitId, epochDay) using updatedAt. ──
+    @ColumnInfo(defaultValue = "0")
+    val updatedAt: Long = 0L,
+    @ColumnInfo(defaultValue = "0")
+    val deleted: Boolean = false
 )
