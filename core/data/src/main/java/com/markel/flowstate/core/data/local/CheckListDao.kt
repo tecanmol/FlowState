@@ -52,7 +52,7 @@ interface CheckListDao {
 
     @Transaction
     @Query("SELECT * FROM checklists WHERE deleted = 0 ORDER BY position ASC")
-    suspend fun getAllListsOnce()
+    suspend fun getAllListsOnce(): List<CheckListWithItems>
 
     @Query("UPDATE checklist_items SET deleted = 1, updatedAt = :updatedAt WHERE listId = :listId")
     suspend fun tombstoneItemsByListId(listId: Int, updatedAt: Long)
@@ -78,5 +78,5 @@ interface CheckListDao {
     suspend fun getItemsChangedSince(since: Long): List<CheckListItemEntity>
 
     @Query("UPDATE checklists SET deleted = 1, updatedAt = :updatedAt WHERE id = :id")
-    suspend fun tombstoneList(id: Int, updatedAt: Long): List<CheckListWithItems>
+    suspend fun tombstoneList(id: Int, updatedAt: Long): Int
 }
