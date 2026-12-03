@@ -19,14 +19,27 @@ class CategoryRepositoryImpl @Inject constructor(
     override suspend fun getCategoryById(id: Int): Category? =
         categoryDao.getCategoryById(id)?.toDomain()
 
-    override suspend fun upsertCategory(category: Category): Long =
-        categoryDao.upsertCategory(category.toEntity())
+    override suspend fun upsertCategory(category: Category): Long {
+        val existing = categoryDao.getAllCategoriesOnce().firstOrNull { it.id == category.id }
+        return categoryDao.upsertCategory(
+            category.toEntity().copy(
+                syncId = existing?.syncId?.takeIf { it.isNotBlank() }
+                    ?: java.util.UUID.randomUUID().toString(),
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
 
+    /** Tombstone instead of a hard delete, so the deletion syncs. */
     override suspend fun deleteCategory(id: Int) =
-        categoryDao.deleteCategory(id)
+        categoryDao.tombstoneCategory(id, System.currentTimeMillis())
 
     override suspend fun updateCategoriesOrder(categories: List<Category>) {
-        categoryDao.updateCategories(categories.map { it.toEntity() })
+        val now = System.currentTimeMillis()
+        val existingById = categoryDao.getAllCategoriesOnce().associateBy { it.id }
+        categoryDao.updateCategories(categories.map { category ->
+            category.toEntity().copy(syncId = existingById[category.id]?.syncId ?: "", updatedAt = now)
+        })
     }
 
     override suspend fun moveItemsToGeneral(categoryId: Int) {
@@ -62,5 +75,7 @@ class CategoryRepositoryImpl @Inject constructor(
 
     // Mappers
     private fun CategoryEntity.toDomain() = Category(id, name, position)
-    private fun Category.toEntity() = CategoryEntity(id, name, position)
+    private fun Category.toEntity() = CategoryEntity(
+        id = id, name = name, position = position
+    )
 }
