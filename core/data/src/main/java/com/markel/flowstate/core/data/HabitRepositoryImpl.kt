@@ -53,8 +53,9 @@ class HabitRepositoryImpl @Inject constructor(
     }
 
     /** Tombstone instead of a hard delete, so the deletion syncs. */
-    override suspend fun deleteHabit(habit: Habit) =
+    override suspend fun deleteHabit(habit: Habit) {
         dao.tombstoneHabit(habit.id, System.currentTimeMillis())
+    }
 
     override suspend fun toggleEntry(habitId: Int, date: LocalDate) {
         val habit = dao.getHabitById(habitId) ?: return
