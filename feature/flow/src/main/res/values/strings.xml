@@ -68,5 +68,7 @@
     <string name="task_editor_load_error">Could not load the task</string>
     <string name="task_editor_save_error">Could not save your changes. Please try again.</string>
     <string name="task_editor_delete_error">Could not delete the task. Please try again.</string>
+    <string name="ask_claude">Ask Muse</string>
+    <string name="ask_claude_sent">Marked for Muse — syncing now. Hermes picks it up when you say "check app requests".</string>
     <string name="retry">Retry</string>
 </resources>
