@@ -27,8 +27,9 @@ class IdeaRepositoryImpl @Inject constructor(
     }
 
     /** Tombstone instead of a hard delete, so the deletion syncs. */
-    override suspend fun deleteIdea(idea: Idea) =
+    override suspend fun deleteIdea(idea: Idea) {
         ideaDao.tombstoneIdea(idea.id, System.currentTimeMillis())
+    }
 
     override suspend fun getIdeaById(id: Int): Idea? {
         return ideaDao.getIdeaById(id)?.toDomain()
