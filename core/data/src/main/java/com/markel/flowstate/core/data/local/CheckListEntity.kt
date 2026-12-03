@@ -1,5 +1,6 @@
 package com.markel.flowstate.core.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -9,5 +10,12 @@ data class CheckListEntity(
     val title: String,
     val color: Long = 0L,
     val position: Int = 0,
-    val categoryId: Int? = null
+    val categoryId: Int? = null,
+    // ── Sync (v22) ──────────────────────────────────────────────────
+    @ColumnInfo(defaultValue = "''")
+    val syncId: String = "",
+    @ColumnInfo(defaultValue = "0")
+    val updatedAt: Long = 0L,
+    @ColumnInfo(defaultValue = "0")
+    val deleted: Boolean = false
 )
