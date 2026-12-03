@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- ── Sync (v22): the fork's only network permission ─────────── -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- ── Notifications ───────────────────────────────────── -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
