@@ -43,6 +43,7 @@ fun TaskEditorTopBar(
     onPriorityChange: (Priority) -> Unit,
     isDone: Boolean,
     onComplete: () -> Unit,
+    onAskClaude: () -> Unit,
     onDelete: () -> Unit,
     onBack: () -> Unit,
     actionsEnabled: Boolean = true
@@ -115,6 +116,19 @@ fun TaskEditorTopBar(
                             onClick = {
                                 menuExpanded = false
                                 onComplete()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.ask_claude)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = ImageVector.vectorResource(R.drawable.send),
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onAskClaude()
                             }
                         )
                         DropdownMenuItem(
