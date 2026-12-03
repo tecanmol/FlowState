@@ -45,8 +45,15 @@ interface TaskDao {
         // when nothing changed, so we fall back to task.id.
         val taskId = if (task.id == 0) rowId.toInt() else task.id
 
-        // 2. We delete the old subtasks to avoid duplicates or "ghosts"
-        deleteSubTasksByTaskId(taskId)
+        // 2. Tombstone subtasks that were removed in the editor (instead of
+        // hard-deleting them) so the removal can be pushed as a tombstone.
+        val now = System.currentTimeMillis()
+        val keepIds = subTasks.map { it.id }
+        if (keepIds.isEmpty()) {
+            tombstoneSubTasksByTaskId(taskId, now)
+        } else {
+            tombstoneSubTasksNotIn(taskId, keepIds, now)
+        }
 
         // 3. We assign the task ID to the subtasks and insert them
         val subTasksWithId = subTasks.map { it.copy(taskId = taskId) }
@@ -60,11 +67,11 @@ interface TaskDao {
     // Requests all ordered tasks
     // "Flow" means that if something changes in the table, the UI will automatically update.
     @Transaction // Necessary because Room makes 2 internal queries since the method returns a class that contains a field with @Relation
-    @Query("SELECT * FROM tasks ORDER BY position ASC")
+    @Query("SELECT * FROM tasks WHERE deleted = 0 ORDER BY position ASC")
     fun getTasks(): Flow<List<TaskWithSubTasks>>
 
     @Transaction
-    @Query("SELECT * FROM tasks WHERE id = :id")
+    @Query("SELECT * FROM tasks WHERE id = :id AND deleted = 0")
     suspend fun getTaskById(id: Int): TaskWithSubTasks?
 
     @Update
@@ -76,9 +83,35 @@ interface TaskDao {
     @Query("UPDATE subtasks SET reminderTime = NULL WHERE id = :subTaskId")
     suspend fun clearSubTaskReminder(subTaskId: String)
 
+    @Query("UPDATE subtasks SET deleted = 1, updatedAt = :updatedAt WHERE taskId = :taskId")
+    suspend fun tombstoneSubTasksByTaskId(taskId: Int, updatedAt: Long)
+
+    @Query("UPDATE subtasks SET deleted = 1, updatedAt = :updatedAt WHERE taskId = :taskId AND id NOT IN (:keepIds)")
+    suspend fun tombstoneSubTasksNotIn(taskId: Int, keepIds: List<String>, updatedAt: Long)
+
+    // ── Sync queries (v22) ───────────────────────────────────────────
+
+    @Query("SELECT * FROM tasks WHERE id = :id")
+    suspend fun getTaskEntityById(id: Int): TaskEntity?
+
+    @Query("SELECT * FROM tasks WHERE syncId = :syncId LIMIT 1")
+    suspend fun getTaskBySyncId(syncId: String): TaskEntity?
+
+    @Query("SELECT * FROM tasks WHERE updatedAt > :since ORDER BY position ASC")
+    suspend fun getTasksChangedSince(since: Long): List<TaskEntity>
+
+    @Query("SELECT * FROM subtasks WHERE id = :id")
+    suspend fun getSubTaskById(id: String): SubTaskEntity?
+
+    @Query("SELECT * FROM subtasks WHERE updatedAt > :since")
+    suspend fun getSubTasksChangedSince(since: Long): List<SubTaskEntity>
+
+    @Query("UPDATE tasks SET deleted = 1, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun tombstoneTask(id: Int, updatedAt: Long)
+
     // ── One-shot queries (for backup) ────────────────────────────────
 
     @Transaction
-    @Query("SELECT * FROM tasks ORDER BY position ASC")
+    @Query("SELECT * FROM tasks WHERE deleted = 0 ORDER BY position ASC")
     suspend fun getAllTasksOnce(): List<TaskWithSubTasks>
 }
