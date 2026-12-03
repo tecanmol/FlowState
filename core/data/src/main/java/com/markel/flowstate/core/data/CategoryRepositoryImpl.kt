@@ -31,8 +31,9 @@ class CategoryRepositoryImpl @Inject constructor(
     }
 
     /** Tombstone instead of a hard delete, so the deletion syncs. */
-    override suspend fun deleteCategory(id: Int) =
+    override suspend fun deleteCategory(id: Int) {
         categoryDao.tombstoneCategory(id, System.currentTimeMillis())
+    }
 
     override suspend fun updateCategoriesOrder(categories: List<Category>) {
         val now = System.currentTimeMillis()
