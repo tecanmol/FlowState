@@ -28,7 +28,7 @@ interface CategoryDao {
     // ── One-shot query (for backup) ──────────────────────────────────
 
     @Query("SELECT * FROM categories WHERE deleted = 0 ORDER BY position ASC")
-    suspend fun getAllCategoriesOnce()
+    suspend fun getAllCategoriesOnce(): List<CategoryEntity>
 
     // ── Sync queries (v22) ───────────────────────────────────────────
 
@@ -39,7 +39,7 @@ interface CategoryDao {
     suspend fun getCategoriesChangedSince(since: Long): List<CategoryEntity>
 
     @Query("UPDATE categories SET deleted = 1, updatedAt = :updatedAt WHERE id = :id")
-    suspend fun tombstoneCategory(id: Int, updatedAt: Long): List<CategoryEntity>
+    suspend fun tombstoneCategory(id: Int, updatedAt: Long): Int
 
     // ── Bulk operations for category deletion ────────────────────────
 
