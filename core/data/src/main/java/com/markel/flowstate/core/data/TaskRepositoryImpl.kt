@@ -36,21 +36,39 @@ class TaskRepositoryImpl @Inject constructor(
     }
 
     override suspend fun upsertTask(task: Task): Long {
-        // We break down the Domain object into Parent Entity + Child Entities
-        val taskEntity = task.toEntity()
-        val subTaskEntities = task.subTasks.map { it.toEntity(taskId = task.id) }
+        // We break down the Domain object into Parent Entity + Child Entities.
+        // Sync identity (syncId) is preserved from the stored row; every
+        // write bumps updatedAt so the change is picked up by the next push.
+        val now = System.currentTimeMillis()
+        val existing = if (task.id != 0) dao.getTaskEntityById(task.id) else null
+        val taskEntity = task.toEntity().copy(
+            syncId = existing?.syncId?.takeIf { it.isNotBlank() }
+                ?: java.util.UUID.randomUUID().toString(),
+            updatedAt = now
+        )
+        val subTaskEntities = task.subTasks.map { it.toEntity(taskId = task.id).copy(updatedAt = now) }
 
         // We delegate the complex transaction to the DAO
         return dao.upsertTaskWithSubTasks(taskEntity, subTaskEntities)
     }
 
     override suspend fun deleteTask(task: Task) {
-        // When deleting the parent, the DB's CASCADE will automatically delete the children
-        dao.deleteTaskEntity(task.toEntity())
+        // Tombstone (soft delete) instead of a hard delete so the deletion
+        // propagates on the next sync; subtasks are tombstoned with it.
+        val now = System.currentTimeMillis()
+        dao.tombstoneSubTasksByTaskId(task.id, now)
+        dao.tombstoneTask(task.id, now)
     }
 
     override suspend fun updateTasksOrder(tasks: List<Task>) {
-        val entities = tasks.map { it.toEntity() }
+        val now = System.currentTimeMillis()
+        val entities = tasks.map { task ->
+            val existing = if (task.id != 0) dao.getTaskEntityById(task.id) else null
+            task.toEntity().copy(
+                syncId = existing?.syncId ?: "",
+                updatedAt = now
+            )
+        }
         dao.updateTasks(entities)
     }
 
@@ -78,7 +96,7 @@ class TaskRepositoryImpl @Inject constructor(
             dueDate = this.task.dueDate,
             completedAt = this.task.completedAt,
             reminderTime = this.task.reminderTime,
-            subTasks = this.subTasks.map { it.toDomain() },
+            subTasks = this.subTasks.filter { !it.deleted }.map { it.toDomain() },
             categoryId = this.task.categoryId ?: Category.GENERAL_ID
         )
     }
