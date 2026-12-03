@@ -4,9 +4,21 @@ import com.markel.flowstate.core.data.local.*
 
 private val habitConverters = HabitConverters()
 
+/**
+ * Entity ↔ backup/sync schema mappers.
+ *
+ * Sync fields (v22): entities carry `syncId` as a non-blank UUID once they
+ * have been created through a repository; the schema represents a missing
+ * syncId as null (older backups have none at all). Cross-reference fields
+ * (`categorySyncId`, `taskSyncId`, `listSyncId`, `habitSyncId`) are NOT
+ * stored on the entities — they are supplied by the caller (backup export
+ * / sync push) which has the parent rows at hand, and consumed on
+ * restore / sync pull to resolve a remote parent syncId to a local Int id.
+ */
+
 // ── Task ──────────────────────────────────────────────────────────────
 
-fun TaskEntity.toSchema() = TaskSchema(
+fun TaskEntity.toSchema(categorySyncId: String? = null) = TaskSchema(
     id = id,
     title = title,
     description = description,
@@ -16,7 +28,11 @@ fun TaskEntity.toSchema() = TaskSchema(
     dueDate = dueDate,
     completedAt = completedAt,
     reminderTime = reminderTime,
-    categoryId = categoryId
+    categoryId = categoryId,
+    syncId = syncId.takeIf { it.isNotBlank() },
+    categorySyncId = categorySyncId,
+    updatedAt = updatedAt,
+    deleted = deleted
 )
 
 fun TaskSchema.toEntity() = TaskEntity(
@@ -29,12 +45,15 @@ fun TaskSchema.toEntity() = TaskEntity(
     dueDate = dueDate,
     completedAt = completedAt,
     reminderTime = reminderTime,
-    categoryId = categoryId
+    categoryId = categoryId,
+    syncId = syncId ?: "",
+    updatedAt = updatedAt,
+    deleted = deleted
 )
 
 // ── SubTask ───────────────────────────────────────────────────────────
 
-fun SubTaskEntity.toSchema() = SubTaskSchema(
+fun SubTaskEntity.toSchema(taskSyncId: String? = null) = SubTaskSchema(
     id = id,
     taskId = taskId,
     title = title,
@@ -44,7 +63,10 @@ fun SubTaskEntity.toSchema() = SubTaskSchema(
     dueDate = dueDate,
     position = position,
     completedAt = completedAt,
-    reminderTime = reminderTime
+    reminderTime = reminderTime,
+    taskSyncId = taskSyncId,
+    updatedAt = updatedAt,
+    deleted = deleted
 )
 
 fun SubTaskSchema.toEntity() = SubTaskEntity(
@@ -57,19 +79,25 @@ fun SubTaskSchema.toEntity() = SubTaskEntity(
     dueDate = dueDate,
     position = position,
     completedAt = completedAt,
-    reminderTime = reminderTime
+    reminderTime = reminderTime,
+    updatedAt = updatedAt,
+    deleted = deleted
 )
 
 // ── Idea ──────────────────────────────────────────────────────────────
 
-fun IdeaEntity.toSchema() = IdeaSchema(
+fun IdeaEntity.toSchema(categorySyncId: String? = null) = IdeaSchema(
     id = id,
     title = title,
     content = content,
     createdAt = createdAt,
     color = color,
     position = position,
-    categoryId = categoryId
+    categoryId = categoryId,
+    syncId = syncId.takeIf { it.isNotBlank() },
+    categorySyncId = categorySyncId,
+    updatedAt = updatedAt,
+    deleted = deleted
 )
 
 fun IdeaSchema.toEntity() = IdeaEntity(
@@ -79,17 +107,24 @@ fun IdeaSchema.toEntity() = IdeaEntity(
     createdAt = createdAt,
     color = color,
     position = position,
-    categoryId = categoryId
+    categoryId = categoryId,
+    syncId = syncId ?: "",
+    updatedAt = updatedAt,
+    deleted = deleted
 )
 
 // ── Checklist ─────────────────────────────────────────────────────────
 
-fun CheckListEntity.toSchema() = CheckListSchema(
+fun CheckListEntity.toSchema(categorySyncId: String? = null) = CheckListSchema(
     id = id,
     title = title,
     color = color,
     position = position,
-    categoryId = categoryId
+    categoryId = categoryId,
+    syncId = syncId.takeIf { it.isNotBlank() },
+    categorySyncId = categorySyncId,
+    updatedAt = updatedAt,
+    deleted = deleted
 )
 
 fun CheckListSchema.toEntity() = CheckListEntity(
@@ -97,15 +132,21 @@ fun CheckListSchema.toEntity() = CheckListEntity(
     title = title,
     color = color,
     position = position,
-    categoryId = categoryId
+    categoryId = categoryId,
+    syncId = syncId ?: "",
+    updatedAt = updatedAt,
+    deleted = deleted
 )
 
-fun CheckListItemEntity.toSchema() = CheckListItemSchema(
+fun CheckListItemEntity.toSchema(listSyncId: String? = null) = CheckListItemSchema(
     id = id,
     listId = listId,
     text = text,
     isDone = isDone,
-    position = position
+    position = position,
+    listSyncId = listSyncId,
+    updatedAt = updatedAt,
+    deleted = deleted
 )
 
 fun CheckListItemSchema.toEntity() = CheckListItemEntity(
@@ -113,7 +154,9 @@ fun CheckListItemSchema.toEntity() = CheckListItemEntity(
     listId = listId,
     text = text,
     isDone = isDone,
-    position = position
+    position = position,
+    updatedAt = updatedAt,
+    deleted = deleted
 )
 
 // ── Habit ─────────────────────────────────────────────────────────────
@@ -129,7 +172,10 @@ fun HabitEntity.toSchema() = HabitSchema(
     targetValue = targetValue,
     step = step,
     position = position,
-    scheduledDays = habitConverters.fromScheduledDays(scheduledDays)
+    scheduledDays = habitConverters.fromScheduledDays(scheduledDays),
+    syncId = syncId.takeIf { it.isNotBlank() },
+    updatedAt = updatedAt,
+    deleted = deleted
 )
 
 fun HabitSchema.toEntity() = HabitEntity(
@@ -143,31 +189,44 @@ fun HabitSchema.toEntity() = HabitEntity(
     targetValue = targetValue,
     step = step,
     position = position,
-    scheduledDays = habitConverters.toScheduledDays(scheduledDays)
+    scheduledDays = habitConverters.toScheduledDays(scheduledDays),
+    syncId = syncId ?: "",
+    updatedAt = updatedAt,
+    deleted = deleted
 )
 
-fun HabitEntryEntity.toSchema() = HabitEntrySchema(
+fun HabitEntryEntity.toSchema(habitSyncId: String? = null) = HabitEntrySchema(
     id = id,
     habitId = habitId,
-    completedAt = completedAt
+    completedAt = completedAt,
+    habitSyncId = habitSyncId,
+    updatedAt = updatedAt,
+    deleted = deleted
 )
 
 fun HabitEntrySchema.toEntity() = HabitEntryEntity(
     id = id,
     habitId = habitId,
-    completedAt = completedAt
+    completedAt = completedAt,
+    updatedAt = updatedAt,
+    deleted = deleted
 )
 
-fun HabitNumericEntryEntity.toSchema() = HabitNumericEntrySchema(
+fun HabitNumericEntryEntity.toSchema(habitSyncId: String? = null) = HabitNumericEntrySchema(
     habitId = habitId,
     epochDay = epochDay,
-    value = value
+    value = value,
+    habitSyncId = habitSyncId,
+    updatedAt = updatedAt,
+    deleted = deleted
 )
 
 fun HabitNumericEntrySchema.toEntity() = HabitNumericEntryEntity(
     habitId = habitId,
     epochDay = epochDay,
-    value = value
+    value = value,
+    updatedAt = updatedAt,
+    deleted = deleted
 )
 
 // ── Category ───────────────────────────────────────────────────────
@@ -175,11 +234,17 @@ fun HabitNumericEntrySchema.toEntity() = HabitNumericEntryEntity(
 fun CategoryEntity.toSchema() = CategorySchema(
     id = id,
     name = name,
-    position = position
+    position = position,
+    syncId = syncId.takeIf { it.isNotBlank() },
+    updatedAt = updatedAt,
+    deleted = deleted
 )
 
 fun CategorySchema.toEntity() = CategoryEntity(
     id = id,
     name = name,
-    position = position
+    position = position,
+    syncId = syncId ?: "",
+    updatedAt = updatedAt,
+    deleted = deleted
 )
