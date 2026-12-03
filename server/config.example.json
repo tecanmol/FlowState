@@ -1,0 +1,1 @@
+{"_comment":"Copy to config.json (same folder) OR set FLOWSTATE_SYNC_TOKEN instead. Generate a token with: python3 -c \"import secrets; print(secrets.token_urlsafe(32))\" — never commit the real config.json.","token":"CHANGE_ME_generate_a_random_token"}
