@@ -25,7 +25,7 @@ data class FlowStateExport(
 ) {
     companion object {
         /** Must match the Room database version so restores stay consistent. */
-        const val CURRENT_SCHEMA_VERSION = 21
+        const val CURRENT_SCHEMA_VERSION = 22
     }
 }
 
@@ -42,7 +42,12 @@ data class TaskSchema(
     val dueDate: Long? = null,
     val completedAt: Long? = null,
     val reminderTime: Long? = null,
-    val categoryId: Int? = null
+    val categoryId: Int? = null,
+    // ── Sync fields (v22) ──
+    val syncId: String? = null,
+    val categorySyncId: String? = null,
+    val updatedAt: Long = 0L,
+    val deleted: Boolean = false
 )
 
 @Serializable
@@ -56,7 +61,11 @@ data class SubTaskSchema(
     val dueDate: Long? = null,
     val position: Int,
     val completedAt: Long? = null,
-    val reminderTime: Long? = null
+    val reminderTime: Long? = null,
+    // ── Sync fields (v22) ──
+    val taskSyncId: String? = null,
+    val updatedAt: Long = 0L,
+    val deleted: Boolean = false
 )
 
 // ── Idea ──────────────────────────────────────────────────────────────
@@ -69,7 +78,12 @@ data class IdeaSchema(
     val createdAt: Long,
     val color: Long,
     val position: Int,
-    val categoryId: Int? = null
+    val categoryId: Int? = null,
+    // ── Sync fields (v22) ──
+    val syncId: String? = null,
+    val categorySyncId: String? = null,
+    val updatedAt: Long = 0L,
+    val deleted: Boolean = false
 )
 
 // ── Checklist ─────────────────────────────────────────────────────────
@@ -80,7 +94,12 @@ data class CheckListSchema(
     val title: String,
     val color: Long,
     val position: Int,
-    val categoryId: Int? = null
+    val categoryId: Int? = null,
+    // ── Sync fields (v22) ──
+    val syncId: String? = null,
+    val categorySyncId: String? = null,
+    val updatedAt: Long = 0L,
+    val deleted: Boolean = false
 )
 
 @Serializable
@@ -89,7 +108,11 @@ data class CheckListItemSchema(
     val listId: Int,
     val text: String,
     val isDone: Boolean,
-    val position: Int
+    val position: Int,
+    // ── Sync fields (v22) ──
+    val listSyncId: String? = null,
+    val updatedAt: Long = 0L,
+    val deleted: Boolean = false
 )
 
 // ── Habit ─────────────────────────────────────────────────────────────
@@ -106,21 +129,33 @@ data class HabitSchema(
     val targetValue: Float? = null,
     val step: Float,
     val position: Int,
-    val scheduledDays: String = HabitConverters.ALL_DAYS
+    val scheduledDays: String = HabitConverters.ALL_DAYS,
+    // ── Sync fields (v22) ──
+    val syncId: String? = null,
+    val updatedAt: Long = 0L,
+    val deleted: Boolean = false
 )
 
 @Serializable
 data class HabitEntrySchema(
     val id: Int,
     val habitId: Int,
-    val completedAt: Long
+    val completedAt: Long,
+    // ── Sync fields (v22) ──
+    val habitSyncId: String? = null,
+    val updatedAt: Long = 0L,
+    val deleted: Boolean = false
 )
 
 @Serializable
 data class HabitNumericEntrySchema(
     val habitId: Int,
     val epochDay: Long,
-    val value: Float
+    val value: Float,
+    // ── Sync fields (v22) ──
+    val habitSyncId: String? = null,
+    val updatedAt: Long = 0L,
+    val deleted: Boolean = false
 )
 
 // ── Category ───────────────────────────────────────────────────────
@@ -129,5 +164,9 @@ data class HabitNumericEntrySchema(
 data class CategorySchema(
     val id: Int,
     val name: String,
-    val position: Int
+    val position: Int,
+    // ── Sync fields (v22) ──
+    val syncId: String? = null,
+    val updatedAt: Long = 0L,
+    val deleted: Boolean = false
 )
