@@ -241,6 +241,11 @@ fun BackupScreen(
                     )
                 }
             }
+
+            // ── Live sync (v22 fork) ─────────────────────────────
+            item {
+                SyncSettingsSection()
+            }
         }
     }
 }
