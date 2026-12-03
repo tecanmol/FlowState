@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface CheckListDao {
     @Transaction
-    @Query("SELECT * FROM checklists ORDER BY position ASC")
+    @Query("SELECT * FROM checklists WHERE deleted = 0 ORDER BY position ASC")
     fun getListsWithItems(): Flow<List<CheckListWithItems>>
 
     @Upsert
@@ -32,8 +32,14 @@ interface CheckListDao {
         // Determine real ID
         val finalId = if (list.id == 0) listId else list.id
 
-        // Delete all subitems to avoid duplicates or ghost items
-        deleteItemsByListId(finalId)
+        // Tombstone items removed in the editor so removals sync.
+        val now = System.currentTimeMillis()
+        val keepIds = items.map { it.id }
+        if (keepIds.isEmpty()) {
+            tombstoneItemsByListId(finalId, now)
+        } else {
+            tombstoneItemsNotIn(finalId, keepIds, now)
+        }
 
         // Insert new subitems
         val itemsWithId = items.map { it.copy(listId = finalId) }
@@ -45,6 +51,32 @@ interface CheckListDao {
     // ── One-shot query (for backup) ──────────────────────────────────
 
     @Transaction
-    @Query("SELECT * FROM checklists ORDER BY position ASC")
-    suspend fun getAllListsOnce(): List<CheckListWithItems>
+    @Query("SELECT * FROM checklists WHERE deleted = 0 ORDER BY position ASC")
+    suspend fun getAllListsOnce()
+
+    @Query("UPDATE checklist_items SET deleted = 1, updatedAt = :updatedAt WHERE listId = :listId")
+    suspend fun tombstoneItemsByListId(listId: Int, updatedAt: Long)
+
+    @Query("UPDATE checklist_items SET deleted = 1, updatedAt = :updatedAt WHERE listId = :listId AND id NOT IN (:keepIds)")
+    suspend fun tombstoneItemsNotIn(listId: Int, keepIds: List<String>, updatedAt: Long)
+
+    // ── Sync queries (v22) ───────────────────────────────────────────
+
+    @Query("SELECT * FROM checklists WHERE id = :id")
+    suspend fun getListEntityById(id: Int): CheckListEntity?
+
+    @Query("SELECT * FROM checklists WHERE syncId = :syncId LIMIT 1")
+    suspend fun getListBySyncId(syncId: String): CheckListEntity?
+
+    @Query("SELECT * FROM checklists WHERE updatedAt > :since")
+    suspend fun getListsChangedSince(since: Long): List<CheckListEntity>
+
+    @Query("SELECT * FROM checklist_items WHERE id = :id")
+    suspend fun getItemById(id: String): CheckListItemEntity?
+
+    @Query("SELECT * FROM checklist_items WHERE updatedAt > :since")
+    suspend fun getItemsChangedSince(since: Long): List<CheckListItemEntity>
+
+    @Query("UPDATE checklists SET deleted = 1, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun tombstoneList(id: Int, updatedAt: Long): List<CheckListWithItems>
 }
