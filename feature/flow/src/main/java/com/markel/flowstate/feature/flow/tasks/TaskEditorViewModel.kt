@@ -1,5 +1,6 @@
 package com.markel.flowstate.feature.flow.tasks
 
+import android.content.Context
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -7,6 +8,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.markel.flowstate.core.data.UserPreferencesRepository
+import com.markel.flowstate.core.data.sync.SyncScheduler
 import com.markel.flowstate.core.domain.Category
 import com.markel.flowstate.core.domain.CategoryRepository
 import com.markel.flowstate.core.domain.Priority
@@ -17,6 +19,7 @@ import com.markel.flowstate.core.domain.usecase.tasks.DeleteTaskUseCase
 import com.markel.flowstate.core.domain.usecase.tasks.ToggleTaskUseCase
 import com.markel.flowstate.core.notifications.ReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -59,6 +62,12 @@ sealed interface TaskEditorState {
 val TaskEditorState.taskOrNull: Task?
     get() = (this as? TaskEditorState.Ready)?.task
 
+/** Marker stamped into a task's description by "Ask Muse" (see [TaskEditorViewModel.requestClaude]). */
+private const val REQUEST_TO_CLAUDE_MARKER = "REQUEST TO CLAUDE"
+
+/** Prefix of the status lines Hermes writes back into a task's description. */
+private const val HERMES_STATUS_MARKER = "STATUS (Hermes"
+
 @HiltViewModel
 class TaskEditorViewModel @Inject constructor(
     private val repository: TaskRepository,
@@ -66,7 +75,8 @@ class TaskEditorViewModel @Inject constructor(
     private val deleteTaskUseCase: DeleteTaskUseCase,
     private val reminderScheduler: ReminderScheduler,
     private val categoryRepository: CategoryRepository,
-    private val userPreferencesRepository: UserPreferencesRepository
+    private val userPreferencesRepository: UserPreferencesRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val _editor = MutableStateFlow<TaskEditorState>(TaskEditorState.Loading)
@@ -174,6 +184,34 @@ class TaskEditorViewModel @Inject constructor(
      *
      * Returns false on persistence failure so the UI can remain in the editor.
      */
+    /**
+     * "Ask Muse" from inside the task: stamps a REQUEST TO CLAUDE marker
+     * into the description (unless an earlier request is still unanswered),
+     * persists immediately, and enqueues an immediate sync so the request
+     * reaches the sync server right away. Hermes picks marked tasks up when
+     * Anmol says "check app requests"; the answer lands back in this task's
+     * description as a STATUS (Hermes ...) line.
+     */
+    suspend fun requestClaude(): Boolean {
+        if (_editor.value.taskOrNull == null) return false
+        val description = descriptionState.text.toString()
+        val lastRequest = description.lastIndexOf(REQUEST_TO_CLAUDE_MARKER)
+        val lastStatus = description.lastIndexOf(HERMES_STATUS_MARKER)
+        if (lastRequest == -1 || lastStatus > lastRequest) {
+            val stamp = java.time.LocalDateTime.now()
+                .format(java.time.format.DateTimeFormatter.ofPattern("d MMM, HH:mm"))
+            descriptionState.setTextAndPlaceCursorAtEnd(
+                description + "\n\n— $REQUEST_TO_CLAUDE_MARKER · $stamp —\n"
+            )
+            // Let the snapshotFlow collector fold the new text into the
+            // draft before flushing, so the marker is what gets persisted.
+            delay(600)
+        }
+        val flushed = flushPendingChanges()
+        if (flushed) SyncScheduler.enqueueImmediate(appContext)
+        return flushed
+    }
+
     suspend fun flushPendingChanges(): Boolean {
         return try {
             if (isDeleted) return true
