@@ -86,7 +86,7 @@ interface HabitDao {
     suspend fun getAllEntriesOnce(): List<HabitEntryEntity>
 
     @Query("SELECT * FROM habit_numeric_entries WHERE deleted = 0")
-    suspend fun getAllNumericEntriesOnce()
+    suspend fun getAllNumericEntriesOnce(): List<HabitNumericEntryEntity>
 
     // ── Sync queries (v22) ───────────────────────────────────────────
 
@@ -107,6 +107,6 @@ interface HabitDao {
     suspend fun getNumericEntryAny(habitId: Int, epochDay: Long): HabitNumericEntryEntity?
 
     @Query("UPDATE habits SET deleted = 1, updatedAt = :updatedAt WHERE id = :id")
-    suspend fun tombstoneHabit(id: Int, updatedAt: Long): List<HabitNumericEntryEntity>
+    suspend fun tombstoneHabit(id: Int, updatedAt: Long): Int
 
 }
