@@ -23,7 +23,7 @@ interface IdeaDao {
     // ── One-shot query (for backup) ──────────────────────────────────
 
     @Query("SELECT * FROM ideas WHERE deleted = 0 ORDER BY position ASC, createdAt DESC")
-    suspend fun getAllIdeasOnce()
+    suspend fun getAllIdeasOnce(): List<IdeaEntity>
 
     // ── Sync queries (v22) ───────────────────────────────────────────
 
@@ -34,5 +34,5 @@ interface IdeaDao {
     suspend fun getIdeasChangedSince(since: Long): List<IdeaEntity>
 
     @Query("UPDATE ideas SET deleted = 1, updatedAt = :updatedAt WHERE id = :id")
-    suspend fun tombstoneIdea(id: Int, updatedAt: Long): List<IdeaEntity>
+    suspend fun tombstoneIdea(id: Int, updatedAt: Long): Int
 }
