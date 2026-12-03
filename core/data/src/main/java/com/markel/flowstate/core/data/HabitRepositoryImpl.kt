@@ -34,13 +34,27 @@ class HabitRepositoryImpl @Inject constructor(
         dao.getHabitFlow(id).map { it?.toDomain() }
 
     override suspend fun insertHabit(habit: Habit) =
-        dao.insertHabit(habit.toEntity()).let { Unit }
+        dao.insertHabit(
+            habit.toEntity().copy(
+                syncId = java.util.UUID.randomUUID().toString(),
+                updatedAt = System.currentTimeMillis()
+            )
+        ).let { Unit }
 
-    override suspend fun updateHabit(habit: Habit) =
-        dao.updateHabit(habit.toEntity())
+    override suspend fun updateHabit(habit: Habit) {
+        val existing = if (habit.id != 0) dao.getAllHabitsOnce().firstOrNull { it.habit.id == habit.id }?.habit else null
+        dao.updateHabit(
+            habit.toEntity().copy(
+                syncId = existing?.syncId?.takeIf { it.isNotBlank() }
+                    ?: java.util.UUID.randomUUID().toString(),
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
 
+    /** Tombstone instead of a hard delete, so the deletion syncs. */
     override suspend fun deleteHabit(habit: Habit) =
-        dao.deleteHabit(habit.toEntity())
+        dao.tombstoneHabit(habit.id, System.currentTimeMillis())
 
     override suspend fun toggleEntry(habitId: Int, date: LocalDate) {
         val habit = dao.getHabitById(habitId) ?: return
@@ -70,13 +84,21 @@ class HabitRepositoryImpl @Inject constructor(
             HabitNumericEntryEntity(
                 habitId = habitId,
                 epochDay = date.toEpochDay(),
-                value = value
+                value = value,
+                updatedAt = System.currentTimeMillis()
             )
         )
     }
 
-    override suspend fun deleteNumericEntry(habitId: Int, date: LocalDate) =
-        dao.deleteNumericEntry(habitId, date.toEpochDay())
+    override suspend fun deleteNumericEntry(habitId: Int, date: LocalDate) {
+        // Tombstone the per-day value so the removal wins LWW on the server.
+        val existing = dao.getNumericEntryAny(habitId, date.toEpochDay())
+        if (existing != null) {
+            dao.upsertNumericEntry(
+                existing.copy(deleted = true, updatedAt = System.currentTimeMillis())
+            )
+        }
+    }
 
     override suspend fun updatePositions(positions: List<Pair<Int, Int>>) {
         positions.forEach { (id, position) -> dao.updatePosition(id, position) }
