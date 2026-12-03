@@ -75,7 +75,7 @@
 
     <!-- Sync (v22 fork) -->
     <string name="sync_title">Live sync</string>
-    <string name="sync_description">Two-way sync with your FlowState sync server. The token is the sync service's own token — not any other app's key.</string>
+    <string name="sync_description">Two-way sync with your FlowState sync server. The token is the sync service\'s own token — not any other app\'s key.</string>
     <string name="sync_server_url">Server URL</string>
     <string name="sync_server_url_hint">https://your-server:8444</string>
     <string name="sync_token">Sync token</string>
